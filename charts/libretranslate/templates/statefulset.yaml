@@ -45,6 +45,55 @@ spec:
             {{- if not (include "libretranslate.isOpenShift" .) }}
             chown -R {{ .Values.podSecurityContext.runAsUser | default 1032 }}:{{ .Values.podSecurityContext.runAsGroup | default 1032 }} {{ include "libretranslate.homeDir" . }}/.local {{ .Values.appConfig.apiKeysDbPathMount }}
             {{- end }}
+            {{- if .Values.persistence.models.prune }}
+            {{- if empty .Values.appConfig.loadOnly }}
+            {{- fail "persistence.models.prune requires appConfig.loadOnly: without it every installed model would be removed" }}
+            {{- end }}
+
+            # remove the installed models outside appConfig.loadOnly - see
+            # persistence.models.prune in values.yaml
+            /app/venv/bin/python - {{ include "libretranslate.modelsPath" . }}/packages {{ .Values.appConfig.loadOnly | quote }} <<'PRUNE'
+            import json, shutil, sys
+            from pathlib import Path
+
+            packages = Path(sys.argv[1])
+            codes = [c.strip() for c in sys.argv[2].split(",") if c.strip()]
+            try:
+                # the image's own mapping (pt-BR -> pb, zh-Hans -> zh, ...), so
+                # this agrees with LibreTranslate on what a code means
+                sys.path.insert(0, "/app")
+                from libretranslate.language import iso2model
+                keep = set(iso2model(codes))
+            except Exception as e:
+                print(f"prune: cannot import libretranslate.language ({e}), using built-in aliases")
+                aliases = {"pt-br": "pb", "zh-hans": "zh", "zh-hant": "zt"}
+                keep = {aliases.get(c.lower(), c.lower()) for c in codes}
+
+            def size(path):
+                return sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
+
+            kept, remove = [], []
+            for pkg in sorted(p for p in packages.iterdir() if p.is_dir()):
+                try:
+                    meta = json.loads((pkg / "metadata.json").read_text())
+                    pair = (meta["from_code"], meta["to_code"])
+                except Exception as e:
+                    print(f"prune: {pkg.name}: unreadable metadata ({e}), leaving it alone")
+                    continue
+                (kept if pair[0] in keep and pair[1] in keep else remove).append(pkg)
+
+            print(f"prune: keeping languages {','.join(sorted(keep))}")
+            if remove and not kept:
+                print("prune: no installed model is in appConfig.loadOnly - keeping everything rather than emptying the volume")
+                sys.exit(0)
+            freed = 0
+            for pkg in remove:
+                freed += size(pkg)
+                shutil.rmtree(pkg)
+                print(f"prune: removed {pkg.name}")
+            print(f"prune: {len(kept)} model(s) kept, {len(remove)} removed, {freed / 2**30:.1f}GiB freed")
+            PRUNE
+            {{- end }}
 
             if [ ! "$(ls -A {{ include "libretranslate.modelsPath" . }}/packages)" ]; then
               echo "Installing models... this can take quite a while depending on your internet connection."

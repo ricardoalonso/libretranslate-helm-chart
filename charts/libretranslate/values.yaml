@@ -227,6 +227,22 @@ persistence:
     storageClass: ""
     accessMode: "ReadWriteOnce"
     size: "20Gi"  # as of August 2026, the models are about 9.2GB in size for all languages
+    # Delete, on every boot, the installed models outside `appConfig.loadOnly`.
+    #
+    # `loadOnly` only limits what gets DOWNLOADED; it never uninstalls. Models
+    # already on the volume stay available - as translation pairs and as
+    # candidates for `source: auto` detection - and each one a worker is asked
+    # for stays in that worker's memory until it recycles. A volume that was
+    # ever filled without `loadOnly` therefore keeps every language (~9GB of
+    # weights) in play. With this on, the init container removes every package
+    # whose source or target is not in `loadOnly` before the server starts.
+    #
+    # Requires `appConfig.loadOnly`. A pair is kept only when BOTH its codes are
+    # listed, the same rule LibreTranslate applies when installing - so list
+    # `en` too, since non-English pairs pivot through it. If nothing installed
+    # would be kept (a typo, or a wholesale change of languages) the step keeps
+    # everything and says so, rather than emptying the volume.
+    prune: false
   # What happens to volumeClaimTemplate PVCs when the StatefulSet is deleted or
   # scaled down. `whenScaled: Delete` destroys the PVC of every removed replica,
   # so `oc scale --replicas=0` silently deletes the data. Retain by default: a
