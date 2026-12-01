@@ -2,6 +2,19 @@ apiVersion: v1
 entries:
   libretranslate:
   - apiVersion: v2
+    created: "2026-12-01T15:04:19.463928802Z"
+    description: A Helm chart for Kubernetes to deploy LibreTranslate API
+    digest: 11112aa998b9e8053ae7de6caaf85b3fad2ac8ee012ae2a2144025aa88278018
+    home: https://ricardoalonso.github.io/libretranslate-helm-chart/
+    icon: https://libretranslate.com/static/favicon.ico
+    name: libretranslate
+    sources:
+    - https://github.com/LibreTranslate/LibreTranslate/
+    - https://github.com/ricardoalonso/libretranslate-helm-chart/
+    urls:
+    - libretranslate-0.3.3.tgz
+    version: 0.3.3
+  - apiVersion: v2
     created: "2026-09-24T09:28:27.305762178Z"
     description: A Helm chart for Kubernetes to deploy LibreTranslate API
     digest: 78ef1893b966807b183d66e046372321728f09a8733351c572901771abbac931
@@ -92,4 +105,4 @@ entries:
     urls:
     - https://ricardoalonso.github.io/libretranslate-helm-chart/libretranslate-0.1.0.tgz
     version: 0.1.0
-generated: "2026-09-24T09:28:27.305785103Z"
+generated: "2026-12-01T15:04:19.463977594Z"
